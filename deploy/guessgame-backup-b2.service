@@ -1,0 +1,17 @@
+[Unit]
+Description=Upload an encrypted GuessGame database backup to Backblaze B2
+
+[Service]
+Type=oneshot
+User=guessgame
+Group=guessgame
+Environment=BACKUP_DIRECTORY=/var/backups/guessgame
+Environment=B2_BACKUP_DESTINATION=guessgame-b2:GuessGame/backups
+LoadCredential=rclone.conf:/etc/guessgame/rclone.conf
+LoadCredential=recipient:/etc/guessgame/backup-age-recipient
+ExecStart=/bin/sh /usr/local/lib/guessgame/upload-backup-b2.sh
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
