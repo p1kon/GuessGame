@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Павел Коновалов — личный сайт</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      color: #24324b;
+      background: #f5f7fb;
+    }
+
+    body { margin: 0; }
+
+    main {
+      box-sizing: border-box;
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+    }
+
+    section {
+      box-sizing: border-box;
+      width: min(100%, 39rem);
+      padding: clamp(1.5rem, 6vw, 4rem);
+      border: 1px solid #e5eaf2;
+      border-radius: 1.2rem;
+      background: #fff;
+      box-shadow: 0 7px 30px #2639560c;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.9rem, 6vw, 3rem);
+      line-height: 1.13;
+      letter-spacing: -.04em;
+    }
+
+    p {
+      margin: .75rem 0 1.75rem;
+      font-size: 1.1rem;
+      color: #52617a;
+    }
+
+    a {
+      display: inline-block;
+      padding: .7rem 1rem;
+      border-radius: .65rem;
+      background: #2867c7;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 650;
+    }
+
+    a:hover { background: #2057ab; }
+    a:focus-visible { outline: 2px solid #3477df; outline-offset: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <section aria-labelledby="name">
+      <h1 id="name">Павел Коновалов</h1>
+      <p>Личный сайт</p>
+      <a href="https://game.pkonovalov.com/">Открыть GuessGame</a>
+    </section>
+  </main>
+</body>
+</html>

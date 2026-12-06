@@ -9,8 +9,8 @@ export class SqliteRepository {
       this.db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL;');
       this.transaction(() => {
         let version = this.db.prepare('PRAGMA user_version').get().user_version;
-        if (version > 4) throw new Error('UNSUPPORTED_SCHEMA');
-        for (let next = version + 1; next <= 4; next++) {
+        if (version > 5) throw new Error('UNSUPPORTED_SCHEMA');
+        for (let next = version + 1; next <= 5; next++) {
           this.db.exec(readFileSync(new URL('./migrations/' + String(next).padStart(3, '0') + '.sql', import.meta.url), 'utf8'));
         }
       });

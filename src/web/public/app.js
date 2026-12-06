@@ -9,6 +9,9 @@ const messages = {
   PENDING_TURN: 'Сначала ответьте на текущий прогноз. Он мог быть начат в Telegram.',
   TURN_FINALIZED: 'Этот ход уже завершён. Показан актуальный счёт.',
   INVALID_TELEGRAM_ID: 'Укажите числовой Telegram ID, а не username.',
+  INVALID_EMAIL: 'Проверьте адрес электронной почты.',
+  INVALID_RECOVERY_TOKEN: 'Ссылка недействительна или срок её действия истёк.',
+  EMAIL_DELIVERY_FAILED: 'Не удалось отправить письмо. Попробуйте позже.',
   INVALID_PASSWORD: 'Новый пароль должен содержать от 12 до 128 символов.',
   SERVER_ERROR: 'Не удалось выполнить действие. Попробуйте ещё раз.',
   CSRF_REQUIRED: 'Сессия изменилась. Обновите страницу и повторите действие.',
@@ -41,6 +44,7 @@ function authMode(register) {
   registering = register;
   $('tab-login').classList.toggle('selected', !register); $('tab-register').classList.toggle('selected', register);
   $('register-fields').hidden = !register;
+  $('registration-email').disabled = !register || !config?.emailRecovery;
   $('registration-code').required = register; $('consent').required = register;
   $('password').minLength = register ? 12 : 1;
   $('password').autocomplete = register ? 'new-password' : 'current-password';
@@ -115,11 +119,15 @@ $('tab-register').onclick = () => authMode(true);
 $('auth-form').addEventListener('submit', async event => {
   event.preventDefault(); $('auth-submit').disabled = true; notice();
   try {
-    await api(registering ? '/api/auth/register' : '/api/auth/login', {
+    const result = await api(registering ? '/api/auth/register' : '/api/auth/login', {
       username: $('login').value.trim(), password: $('password').value,
+      ...(registering && config?.emailRecovery ? { email: $('registration-email').value.trim() } : {}),
       ...(registering ? { registrationCode: $('registration-code').value.trim(), consent: $('consent').checked } : {}),
     });
     await signedIn();
+    $('registration-email').value = '';
+    if (result.welcomeEmailSent === true) notice('Откройте приветственное письмо и подтвердите адрес для восстановления.');
+    if (result.welcomeEmailSent === false) notice('Аккаунт создан. Письмо не отправилось. Повторите отправку в разделе «Мой аккаунт».');
   } catch (error) { notice(error.message); } finally { $('auth-submit').disabled = false; }
 });
 for (const button of document.querySelectorAll('[data-tab]')) button.onclick = () => { tab(button.dataset.tab); notice(); };
@@ -163,8 +171,53 @@ $('delete-form').addEventListener('submit', async event => {
   try { await api('/api/account/delete', { password: $('delete-password').value }); $('delete-form').reset(); showAuth(); notice('Аккаунт и история удалены из рабочей базы.'); }
   catch (error) { notice(error.message); } finally { button.disabled = false; }
 });
+const recoveryParams = new URLSearchParams(location.hash.slice(1));
+const recoveryPurpose = recoveryParams.has('verify') ? 'verify' : recoveryParams.has('reset') ? 'reset' : null;
+const recoveryToken = recoveryParams.get(recoveryPurpose);
+if (recoveryPurpose) history.replaceState(null, '', location.pathname + location.search);
+
+function recoveryForm(id, submit) {
+  $(id).addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true; notice();
+    try { await submit(); } catch (error) { notice(error.message); }
+    finally { button.disabled = false; }
+  });
+}
+
+recoveryForm('recovery-request-form', async () => {
+  await api('/api/auth/recovery/request', { username: $('recovery-username').value.trim() });
+  notice('Если для этого логина есть подтверждённая почта, на неё придёт ссылка.');
+});
+recoveryForm('recovery-email-form', async () => {
+  await api('/api/account/recovery-email', { email: $('recovery-email').value.trim(), password: $('recovery-current-password').value });
+  $('recovery-email-form').reset();
+  notice('Откройте письмо и подтвердите адрес.');
+});
+recoveryForm('recovery-link-form', async () => {
+  const reset = recoveryPurpose === 'reset';
+  await api('/api/auth/recovery/' + recoveryPurpose, { token: recoveryToken, ...(reset ? { password: $('recovery-password').value } : {}) });
+  $('recovery-link-form').reset();
+  $('recovery-link-form').hidden = true;
+  showAuth();
+  notice(reset ? 'Пароль изменён. Войдите с новым паролем.' : 'Почта подтверждена. Теперь её можно использовать для восстановления.');
+});
+
 try {
   config = await api('/api/config'); $('consent-text').textContent = config.consentText;
-  await signedIn();
+  $('registration-email-fields').hidden = !config.emailRecovery;
+  $('registration-email').disabled = !registering || !config.emailRecovery;
+  $('recovery-request').hidden = !config.emailRecovery;
+  $('recovery-email-form').hidden = !config.emailRecovery;
+  if (recoveryPurpose && config.emailRecovery) {
+    const reset = recoveryPurpose === 'reset';
+    $('recovery-title').textContent = reset ? 'Сбросить пароль' : 'Подтвердить почту';
+    $('recovery-password-field').hidden = !reset;
+    $('recovery-password').required = reset;
+    $('recovery-link-form').hidden = false;
+  } else {
+    await signedIn();
+  }
 } catch { showAuth(); }
 setInterval(() => { if (me && !document.hidden) refresh().catch(() => {}); }, 5000);

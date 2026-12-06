@@ -74,7 +74,7 @@ test('migration from v1 preserves state, nested rollback is atomic and polling l
   old.prepare('INSERT INTO predictor_snapshots VALUES (?,?,?,?)').run('existing', 1, json, checksum);
   old.close();
   const game = new GameService(file); t.after(() => game.close());
-  assert.equal(game.repository.get('PRAGMA user_version').user_version, 4);
+  assert.equal(game.repository.get('PRAGMA user_version').user_version, 5);
   assert.deepEqual(game.getState('existing'), engine.exportState());
   assert.throws(() => game.repository.transaction(() => {
     game.createParticipant({ id: 'rolled-back', source: 'simulated' });

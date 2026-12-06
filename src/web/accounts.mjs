@@ -5,8 +5,8 @@ const derive = promisify(scrypt);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const fail = code => { throw new Error(code); };
 const same = (a, b) => timingSafeEqual(createHash('sha256').update(String(a)).digest(), createHash('sha256').update(String(b)).digest());
-const validPassword = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
-async function encodePassword(password) {
+export const validPassword = password => typeof password === 'string' && password.length >= 12 && password.length <= 128;
+export async function encodePassword(password) {
   const salt = randomBytes(16).toString('hex');
   const value = await derive(password, salt, 64, { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 });
   return salt + ':' + value.toString('hex');
@@ -60,7 +60,7 @@ export class WebAccounts {
       if (this.db.get('SELECT id FROM web_accounts WHERE username_key=?', username.toLowerCase())) fail('USERNAME_TAKEN');
       const id = randomUUID(), participantId = randomUUID(), now = Date.now();
       this.service.createParticipant({ id: participantId, source: this.source, consentVersion: 'web-private-1' });
-      this.db.run('INSERT INTO web_accounts VALUES (?,?,?,?,?,?,?,?)', id, username, username.toLowerCase(), passwordHash, participantId, now, this.consentText, now);
+      this.db.run('INSERT INTO web_accounts (id,username,username_key,password_hash,participant_id,created_at,consent_text,consent_at) VALUES (?,?,?,?,?,?,?,?)', id, username, username.toLowerCase(), passwordHash, participantId, now, this.consentText, now);
       return this.session(id);
     });
   }
@@ -96,6 +96,7 @@ export class WebAccounts {
     this.db.transaction(() => {
       if (this.db.run('UPDATE web_accounts SET password_hash=? WHERE id=? AND password_hash=?', encoded, accountId, previous).changes !== 1) fail('INVALID_CREDENTIALS');
       this.db.run('DELETE FROM web_sessions WHERE account_id=?', accountId);
+      this.db.run('DELETE FROM web_email_tokens WHERE account_id=?', accountId);
     });
   }
   createLink(accountId, telegramId) {

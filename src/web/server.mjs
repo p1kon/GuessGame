@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { timingSafeEqual } from 'node:crypto';
+import { validEmail } from './recovery.mjs';
 import { eraseParticipant, exportParticipant } from '../service/account-data.mjs';
 
 const fail = code => { throw new Error(code); };
@@ -19,7 +20,7 @@ async function readJson(req) {
   try { const value = JSON.parse(Buffer.concat(chunks).toString('utf8')); if (!value || typeof value !== 'object' || Array.isArray(value)) fail('INVALID_JSON'); return value; }
   catch { fail('INVALID_JSON'); }
 }
-export function createWebServer({ service, accounts, origin, secureCookies = true, botUsername = '', trustProxy = false }) {
+export function createWebServer({ service, accounts, origin, secureCookies = true, botUsername = '', trustProxy = false, recovery = null }) {
   const db = service.repository;
   const cookieName = secureCookies ? '__Host-gg_session' : 'gg_session';
   const sessionCookie = (token, clear = false) => `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${clear ? 0 : 604800}${secureCookies ? '; Secure' : ''}`;
@@ -44,7 +45,7 @@ export function createWebServer({ service, accounts, origin, secureCookies = tru
       }
       if (path === '/healthz' && req.method === 'GET') { json(200, { ok: true }); return; }
       if (path === '/api/config' && req.method === 'GET') {
-        json(200, { consentText: accounts.consentText, registrationRequiresCode: true, botUsername }); return;
+        json(200, { consentText: accounts.consentText, registrationRequiresCode: true, botUsername, emailRecovery: Boolean(recovery) }); return;
       }
       if (!path.startsWith('/api/')) { json(404, { error: 'NOT_FOUND' }); return; }
       const ip = trustProxy && typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'] : req.socket.remoteAddress;
@@ -54,9 +55,29 @@ export function createWebServer({ service, accounts, origin, secureCookies = tru
       if (post && req.headers.origin !== origin) fail('ORIGIN_REQUIRED');
       const body = post ? await readJson(req) : null;
       if (post && ['/api/auth/register', '/api/auth/login'].includes(path)) {
-        const session = path.endsWith('register') ? await accounts.register(body, ip) : await accounts.login(body, ip);
+        const registering = path.endsWith('register');
+        const email = registering && recovery ? body.email : undefined;
+        if (email !== undefined && email !== '' && !validEmail(email)) fail('INVALID_EMAIL');
+        const session = registering ? await accounts.register(body, ip) : await accounts.login(body, ip);
+        const result = { ok: true };
+        if (email) result.welcomeEmailSent = await recovery.welcome(accounts.authenticate(session.token).id, email);
         res.setHeader('Set-Cookie', sessionCookie(session.token));
-        json(path.endsWith('register') ? 201 : 200, { ok: true }); return;
+        json(registering ? 201 : 200, result); return;
+      }
+      if (post && recovery) {
+        if (path === '/api/auth/recovery/request') {
+          await recovery.request(body.username, ip, { respondBeforeDelivery: true });
+          json(202, { ok: true }); return;
+        }
+        if (path === '/api/auth/recovery/verify') {
+          accounts.rate('recovery-verify:' + ip, 12);
+          recovery.verify(body.token);
+          json(200, { ok: true }); return;
+        }
+        if (path === '/api/auth/recovery/reset') {
+          await recovery.reset(body.token, body.password, ip);
+          res.setHeader('Set-Cookie', sessionCookie('', true)); json(200, { ok: true }); return;
+        }
       }
       const token = cookieValue(req, cookieName);
       const account = accounts.authenticate(token);
@@ -69,6 +90,10 @@ export function createWebServer({ service, accounts, origin, secureCookies = tru
       if (path === '/api/auth/me' && !post) { json(200, { username: account.username, telegramId: account.telegramId, csrf: account.csrf }); return; }
       if (path === '/api/auth/logout' && post) {
         accounts.logout(token); res.setHeader('Set-Cookie', sessionCookie('', true)); json(200, { ok: true }); return;
+      }
+      if (recovery && path === '/api/account/recovery-email' && post) {
+        await recovery.enroll(account.id, body.email, body.password);
+        json(202, { ok: true }); return;
       }
       if (path === '/api/account/password' && post) {
         accounts.rate('password:' + account.id, 5);
@@ -120,7 +145,7 @@ export function createWebServer({ service, accounts, origin, secureCookies = tru
     } catch (error) {
       const statuses = { UNAUTHORIZED: 401, INVALID_CREDENTIALS: 401, CSRF_REQUIRED: 403, ORIGIN_REQUIRED: 403,
         REGISTRATION_CLOSED: 403, RATE_LIMITED: 429, BODY_TOO_LARGE: 413, METHOD_NOT_ALLOWED: 405,
-        INVALID_JSON: 400, INVALID_REGISTRATION: 400, INVALID_PASSWORD: 400, INVALID_REQUEST_ID: 400,
+        INVALID_EMAIL: 400, INVALID_RECOVERY_TOKEN: 400, EMAIL_DELIVERY_FAILED: 503, INVALID_JSON: 400, INVALID_REGISTRATION: 400, INVALID_PASSWORD: 400, INVALID_REQUEST_ID: 400,
         INVALID_TELEGRAM_ID: 400, INVALID_BIT: 400, INVALID_VISIBILITY: 400, USERNAME_TAKEN: 409,
         PENDING_TURN: 409, TURN_FINALIZED: 409, PENDING_BLIND_EXPORT: 409, SESSION_CLOSED: 409,
         IDEMPOTENCY_CONFLICT: 409, NOT_FOUND: 404 };
