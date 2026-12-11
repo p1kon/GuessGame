@@ -1,0 +1,61 @@
+--- a/web_log.conf
++++ b/web_log.conf
+@@ -33,5 +33,5 @@
+   summary: Web log unparsed
+      info: Percentage of unparsed log lines over the last minute
+-       to: webmaster
++       to: silent
+
+ # -----------------------------------------------------------------------------
+@@ -70,5 +70,5 @@
+   summary: Web log successful
+      info: Ratio of successful HTTP requests over the last minute (1xx, 2xx, 304, 401, 429)
+-       to: webmaster
++       to: silent
+
+  template: web_log_1m_redirects
+@@ -85,5 +85,5 @@
+   summary: Web log redirects
+      info: Ratio of redirection HTTP requests over the last minute (3xx except 304)
+-       to: webmaster
++       to: silent
+
+  template: web_log_1m_bad_requests
+@@ -100,5 +100,5 @@
+   summary: Web log bad requests
+      info: Ratio of client error HTTP requests over the last minute (4xx except 401 and 429)
+-       to: webmaster
++       to: silent
+
+  template: web_log_1m_internal_errors
+--- a/httpcheck.conf
++++ b/httpcheck.conf
+@@ -26,4 +26,5 @@
+   summary: HTTP check for ${label:url} response body failures
+      info: Percentage of HTTP responses from ${label:url} that could not be read completely or did not match the expected content in the last 5 minutes
++chart labels: url=!https://game.pkonovalov.com/healthz *
+        to: webmaster
+
+@@ -41,4 +42,5 @@
+   summary: HTTP check for ${label:url} unexpected status
+      info: Percentage of HTTP responses from ${label:url} with unexpected status in the last 5 minutes
++chart labels: url=!https://game.pkonovalov.com/healthz *
+        to: webmaster
+
+@@ -56,4 +58,5 @@
+   summary: HTTP check for ${label:url} unexpected header
+      info: Percentage of HTTP responses from ${label:url} with unexpected header in the last 5 minutes
++chart labels: url=!https://game.pkonovalov.com/healthz *
+        to: webmaster
+
+@@ -71,4 +74,5 @@
+   summary: HTTP check for ${label:url} timeouts
+      info: Percentage of timed-out HTTP requests to ${label:url} in the last 5 minutes
++chart labels: url=!https://game.pkonovalov.com/healthz *
+        to: webmaster
+
+@@ -86,3 +90,4 @@
+   summary: HTTP check for ${label:url} failed requests
+      info: Percentage of failed HTTP requests to ${label:url} in the last 5 minutes
++chart labels: url=!https://game.pkonovalov.com/healthz *
+        to: webmaster
